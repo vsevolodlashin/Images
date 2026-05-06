@@ -7,7 +7,7 @@
 
 import Foundation
 
-final class StatisticsViewModel {
+final class StatisticsViewModel: Identifiable {
 
     let pageNumber: Int
     let photos: [ImageItem]

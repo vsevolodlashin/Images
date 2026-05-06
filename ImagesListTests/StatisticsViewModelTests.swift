@@ -40,7 +40,7 @@ struct StatisticsViewModelTests {
 
     @Test("counts are case-insensitive")
     func caseInsensitive() {
-        // "AaBb" → a:2, b:2; both have freq 2
+        // "AaBb" → a:2, b:2
         let vm = makeVM(authors: ["AaBb"])
         let top = vm.topCharacters(count: 2)
         let chars = Set(top.map { $0.0 })
@@ -86,5 +86,19 @@ struct StatisticsViewModelTests {
         let vm = makeVM(authors: ["aaab"])
         let top = vm.topCharacters(count: 2)
         #expect(top[0].1 >= top[1].1)
+    }
+
+    @Test("pageNumber is stored correctly")
+    func pageNumberStored() {
+        let vm = StatisticsViewModel(pageNumber: 5, photos: [])
+        #expect(vm.pageNumber == 5)
+    }
+
+    @Test("photos are stored correctly")
+    func photosStored() {
+        let photos = [ImageItem(id: "1", author: "Alice", width: 100, height: 100)]
+        let vm = StatisticsViewModel(pageNumber: 1, photos: photos)
+        #expect(vm.photos.count == 1)
+        #expect(vm.photos[0].author == "Alice")
     }
 }

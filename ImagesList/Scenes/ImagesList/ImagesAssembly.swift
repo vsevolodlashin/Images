@@ -6,6 +6,7 @@
 //
 
 import UIKit
+import SwiftUI
 
 struct ImagesAssembly {
 
@@ -13,9 +14,10 @@ struct ImagesAssembly {
         let imageLoader = ImageLoader()
         let imageService = ImageService()
         let router = ImagesRouter()
-        let viewModel = ImagesViewModel(router: router, service: imageService, imageLoader: imageLoader)
-        let viewController = ImagesViewController(viewModel: viewModel)
-        let navigationController = UINavigationController(rootViewController: viewController)
+        let viewModel = ImagesViewModel(service: imageService, imageLoader: imageLoader)
+        viewModel.router = router
+        let hostingController = UIHostingController(rootView: ImagesView(viewModel: viewModel))
+        let navigationController = UINavigationController(rootViewController: hostingController)
         router.navigationController = navigationController
         return navigationController
     }

@@ -7,7 +7,6 @@
 
 import Testing
 import Foundation
-import Combine
 @testable import ImagesList
 
 // MARK: - Mock Service
@@ -41,7 +40,7 @@ private func makeItems(count: Int, authorPrefix: String = "Author") -> [ImageIte
 }
 
 @MainActor
-private func makeVM(service: ImageServiceProtocol) -> ImagesViewModel {
+private func makeVM(service: MockImageService) -> ImagesViewModel {
     ImagesViewModel(service: service, imageLoader: MockImageLoader())
 }
 
@@ -67,9 +66,9 @@ struct ImagesViewModelTests {
     @Test("tablePhotos is empty before loading")
     func initialStateEmpty() {
         let vm = makeVM(service: MockImageService())
-        #expect(vm.tablePhotos.isEmpty)
-        #expect(vm.pages.isEmpty)
-        #expect(!vm.isLoading)
+        #expect(vm.state.tablePhotos.isEmpty)
+        #expect(vm.state.pages.isEmpty)
+        #expect(!vm.state.isLoading)
     }
 
     // MARK: Loading
@@ -81,10 +80,10 @@ struct ImagesViewModelTests {
         let vm = makeVM(service: service)
 
         vm.loadInitialPageIfNeeded()
-        await waitUntil { vm.pages.count == 2 && !vm.isLoading }
+        await waitUntil { vm.state.pages.count == 2 && !vm.state.isLoading }
 
-        #expect(vm.pages.count == 2)
-        #expect(vm.tablePhotos.count == 10)
+        #expect(vm.state.pages.count == 2)
+        #expect(vm.state.tablePhotos.count == 10)
     }
 
     @Test("loadInitialPageIfNeeded is idempotent")
@@ -94,13 +93,13 @@ struct ImagesViewModelTests {
         let vm = makeVM(service: service)
 
         vm.loadInitialPageIfNeeded()
-        await waitUntil { !vm.isLoading && !vm.pages.isEmpty }
-        let pagesAfterFirst = vm.pages.count
+        await waitUntil { !vm.state.isLoading && !vm.state.pages.isEmpty }
+        let pagesAfterFirst = vm.state.pages.count
 
         vm.loadInitialPageIfNeeded()
-        await waitUntil { !vm.isLoading }
+        await waitUntil { !vm.state.isLoading }
 
-        #expect(vm.pages.count == pagesAfterFirst)
+        #expect(vm.state.pages.count == pagesAfterFirst)
     }
 
     // MARK: Search
@@ -115,13 +114,13 @@ struct ImagesViewModelTests {
         ]]
         let vm = makeVM(service: service)
         vm.loadInitialPageIfNeeded()
-        await waitUntil { !vm.isLoading && !vm.tablePhotos.isEmpty }
+        await waitUntil { !vm.state.isLoading && !vm.state.tablePhotos.isEmpty }
 
-        vm.updateSearchQuery("Alice")
-        await waitUntil { vm.tablePhotos.count == 2 }
+        vm.searchQuery = "Alice"
+        await waitUntil { vm.state.tablePhotos.count == 2 }
 
-        #expect(vm.tablePhotos.count == 2)
-        #expect(vm.tablePhotos.allSatisfy { $0.author.contains("Alice") })
+        #expect(vm.state.tablePhotos.count == 2)
+        #expect(vm.state.tablePhotos.allSatisfy { $0.author.contains("Alice") })
     }
 
     @Test("searchQuery is case-insensitive")
@@ -130,12 +129,12 @@ struct ImagesViewModelTests {
         service.pagesToReturn = [[ImageItem(id: "1", author: "Alice", width: 100, height: 100)]]
         let vm = makeVM(service: service)
         vm.loadInitialPageIfNeeded()
-        await waitUntil { !vm.isLoading && !vm.tablePhotos.isEmpty }
+        await waitUntil { !vm.state.isLoading && !vm.state.tablePhotos.isEmpty }
 
-        vm.updateSearchQuery("alice")
-        await waitUntil { vm.tablePhotos.count == 1 }
+        vm.searchQuery = "alice"
+        await waitUntil { vm.state.tablePhotos.count == 1 }
 
-        #expect(vm.tablePhotos.count == 1)
+        #expect(vm.state.tablePhotos.count == 1)
     }
 
     @Test("empty searchQuery shows all photos")
@@ -144,15 +143,15 @@ struct ImagesViewModelTests {
         service.pagesToReturn = [makeItems(count: 5)]
         let vm = makeVM(service: service)
         vm.loadInitialPageIfNeeded()
-        await waitUntil { !vm.isLoading && !vm.tablePhotos.isEmpty }
+        await waitUntil { !vm.state.isLoading && !vm.state.tablePhotos.isEmpty }
 
-        vm.updateSearchQuery("X")
-        await waitUntil { vm.tablePhotos.isEmpty }
-        #expect(vm.tablePhotos.isEmpty)
+        vm.searchQuery = "X"
+        await waitUntil { vm.state.tablePhotos.isEmpty }
+        #expect(vm.state.tablePhotos.isEmpty)
 
-        vm.updateSearchQuery("")
-        await waitUntil { vm.tablePhotos.count == 5 }
-        #expect(vm.tablePhotos.count == 5)
+        vm.searchQuery = ""
+        await waitUntil { vm.state.tablePhotos.count == 5 }
+        #expect(vm.state.tablePhotos.count == 5)
     }
 
     // MARK: Carousel page selection
@@ -166,13 +165,13 @@ struct ImagesViewModelTests {
         let vm = makeVM(service: service)
 
         vm.loadInitialPageIfNeeded()
-        await waitUntil { vm.pages.count == 2 && !vm.isLoading }
+        await waitUntil { vm.state.pages.count == 2 && !vm.state.isLoading }
 
         vm.selectCarouselPage(1)
-        await waitUntil { vm.currentPageIndex == 1 }
+        await waitUntil { vm.state.currentPageIndex == 1 }
 
-        #expect(vm.currentPageIndex == 1)
-        #expect(vm.tablePhotos.first?.id == "p1")
+        #expect(vm.state.currentPageIndex == 1)
+        #expect(vm.state.tablePhotos.first?.id == "p1")
     }
 
     // MARK: Pagination limit
@@ -184,14 +183,14 @@ struct ImagesViewModelTests {
         let vm = makeVM(service: service)
 
         vm.loadInitialPageIfNeeded()
-        await waitUntil { !vm.isLoading }
+        await waitUntil { !vm.state.isLoading }
 
         for _ in 0..<12 {
             vm.retry()
-            await waitUntil { !vm.isLoading }
+            await waitUntil { !vm.state.isLoading }
         }
 
-        #expect(vm.pages.count <= vm.maxPagesCount)
+        #expect(vm.state.pages.count <= vm.maxPagesCount)
     }
 
     // MARK: Error handling
@@ -203,10 +202,10 @@ struct ImagesViewModelTests {
         let vm = makeVM(service: service)
 
         vm.loadInitialPageIfNeeded()
-        await waitUntil { vm.loadError != nil }
+        await waitUntil { vm.state.loadError != nil }
 
-        #expect(vm.loadError != nil)
-        #expect(vm.pages.isEmpty)
+        #expect(vm.state.loadError != nil)
+        #expect(vm.state.pages.isEmpty)
     }
 
     @Test("retry clears error and reloads")
@@ -216,15 +215,15 @@ struct ImagesViewModelTests {
         let vm = makeVM(service: service)
 
         vm.loadInitialPageIfNeeded()
-        await waitUntil { vm.loadError != nil }
-        #expect(vm.loadError != nil)
+        await waitUntil { vm.state.loadError != nil }
+        #expect(vm.state.loadError != nil)
 
         service.errorToThrow = nil
         service.pagesToReturn = [makeItems(count: 5)]
         vm.retry()
-        await waitUntil { !vm.pages.isEmpty }
+        await waitUntil { !vm.state.pages.isEmpty }
 
-        #expect(vm.loadError == nil)
-        #expect(!vm.pages.isEmpty)
+        #expect(vm.state.loadError == nil)
+        #expect(!vm.state.pages.isEmpty)
     }
 }

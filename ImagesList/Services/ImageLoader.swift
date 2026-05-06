@@ -8,9 +8,7 @@
 import Foundation
 
 protocol ImageLoaderProtocol {
-
     func load(_ url: URL) async -> Data?
-
 }
 
 actor ImageLoader: ImageLoaderProtocol {
@@ -42,12 +40,10 @@ actor ImageLoader: ImageLoaderProtocol {
         let task = Task<Data?, Never> {
             do {
                 let (data, response) = try await session.data(from: url)
-
                 guard
                     let http = response as? HTTPURLResponse,
                     (200..<300).contains(http.statusCode)
                 else { return nil }
-
                 cache.setObject(data as NSData, forKey: key)
                 return data
             } catch {
